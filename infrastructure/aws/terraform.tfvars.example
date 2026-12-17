@@ -1,0 +1,10 @@
+# Copy to terraform.tfvars (ignored by Git). Nothing here is a secret.
+# Every value shown is the default, so the file is optional.
+
+aws_region     = "us-east-1"
+project_name   = "salon-pos-aws"
+instance_type  = "m7i-flex.large" # 2 vCPU, 8 GiB, x86_64. Confirm Free Plan eligibility before apply.
+root_volume_gb = 20
+data_volume_gb = 20
+vpc_cidr       = "10.60.0.0/16"
+expires_on     = "2027-02-01" # informational tag only

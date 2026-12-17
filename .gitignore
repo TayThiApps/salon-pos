@@ -1,0 +1,65 @@
+# Dependencies
+node_modules/
+
+# Environment files and credentials (real values never go to Git)
+.env
+.env.*
+!.env.example
+*.pem
+*.p12
+credentials
+credentials.*
+demo-credentials*.txt
+.aws/
+
+# Build output and caches
+.output/
+.nitro/
+.tanstack/
+.wrangler/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+*.tmp
+*.bak
+
+# Supabase local CLI files (migrations in supabase/migrations ARE versioned)
+supabase/.temp/
+supabase/.branches/
+
+# Legacy SQL kept locally for reference, not versioned for now (never applied to production)
+supabase/archive/
+
+# Terraform: local state, plugins, real variable files, plans
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfstate.backup
+crash.log
+crash.*.log
+*.tfvars
+*.tfvars.json
+!*.tfvars.example
+*.tfplan
+tfplan
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+# .terraform.lock.hcl is intentionally NOT ignored: commit it.
+
+# Local rehearsal files
+salon-rehearsal*/
+
+# Logs
+*.log
+npm-debug.log*
+bun-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Operating system and editors
+.DS_Store
+.idea/
+.vscode/

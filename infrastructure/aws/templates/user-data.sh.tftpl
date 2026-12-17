@@ -1,0 +1,71 @@
+#!/bin/bash
+# Host preparation only. No secrets, no hostname, no application. Safe to re-run.
+# Installs Docker Engine and the Compose plugin, mounts the persistent data volume at /data,
+# and turns SSH off (administration is through Systems Manager only).
+set -euo pipefail
+exec > >(tee -a /var/log/salon-pos-bootstrap.log) 2>&1
+echo "bootstrap start $(date -u +%FT%TZ)"
+
+if [ -f /var/lib/salon-pos-bootstrap.done ]; then
+  echo "already bootstrapped"
+  exit 0
+fi
+
+[ "$(uname -m)" = "x86_64" ] || { echo "expected x86_64, got $(uname -m)"; exit 1; }
+
+# The instance has no public address until the Elastic IP is associated, so wait for outbound internet.
+for i in $(seq 1 60); do
+  curl -fsS -m 5 -o /dev/null https://download.docker.com/linux/ubuntu/gpg && break
+  sleep 10
+done
+curl -fsS -m 5 -o /dev/null https://download.docker.com/linux/ubuntu/gpg || { echo "no outbound internet"; exit 1; }
+
+# Persistent data volume. Looked up by volume ID, so no other disk can be formatted by mistake.
+DEV=/dev/disk/by-id/nvme-Amazon_Elastic_Block_Store_${volume_id_nodash}
+for i in $(seq 1 120); do
+  [ -b "$DEV" ] && break
+  sleep 5
+done
+[ -b "$DEV" ] || { echo "data volume did not appear: $DEV"; exit 1; }
+
+if ! blkid "$DEV" >/dev/null 2>&1; then
+  mkfs.ext4 -q -L salonpos-data "$DEV"
+fi
+mkdir -p /data
+UUID_DATA="$(blkid -s UUID -o value "$DEV")"
+grep -q "$UUID_DATA" /etc/fstab || echo "UUID=$UUID_DATA /data ext4 defaults,nofail 0 2" >> /etc/fstab
+mountpoint -q /data || mount /data
+mkdir -p /data/supabase /data/secrets
+chmod 755 /data
+chmod 700 /data/secrets
+
+export DEBIAN_FRONTEND=noninteractive
+apt-get update -y
+apt-get install -y ca-certificates curl gnupg jq git postgresql-client netcat-openbsd unattended-upgrades
+
+# Docker Engine and Compose plugin from Docker's official apt repository.
+install -m 0755 -d /etc/apt/keyrings
+curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+chmod a+r /etc/apt/keyrings/docker.asc
+echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo "$VERSION_CODENAME") stable" > /etc/apt/sources.list.d/docker.list
+apt-get update -y
+apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+
+cat > /etc/docker/daemon.json <<'JSON'
+{
+  "log-driver": "json-file",
+  "log-opts": { "max-size": "10m", "max-file": "3" }
+}
+JSON
+systemctl enable docker
+systemctl restart docker
+
+# Security updates only (Ubuntu default), no automatic reboot.
+systemctl enable --now unattended-upgrades || true
+
+# No SSH: access is through Systems Manager Session Manager. The security group has no port 22 rule either.
+systemctl disable --now ssh.socket ssh.service 2>/dev/null || true
+systemctl mask ssh.socket ssh.service 2>/dev/null || true
+
+touch /var/lib/salon-pos-bootstrap.done
+echo "bootstrap done $(date -u +%FT%TZ)"

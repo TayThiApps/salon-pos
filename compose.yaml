@@ -1,0 +1,20 @@
+services:
+  salon-pos:
+    image: salon-pos:local
+    container_name: salon-pos-app
+    restart: unless-stopped
+    env_file:
+      - .env.local
+    environment:
+      SUPABASE_URL: http://kong:8000
+      HOST: 0.0.0.0
+      PORT: "3000"
+    ports:
+      - "127.0.0.1:8082:3000"
+    networks:
+      - salon-pos-local
+
+networks:
+  salon-pos-local:
+    external: true
+    name: salon-pos-local

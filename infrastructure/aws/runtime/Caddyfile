@@ -1,0 +1,39 @@
+{
+	# Let's Encrypt staging first; deploy.sh switches ACME_CA to production after the staging check.
+	acme_ca {$ACME_CA}
+
+	# HTTP/3 needs UDP 443, which the security group does not allow. Serve HTTP/1.1 and HTTP/2 only.
+	servers {
+		protocols h1 h2
+	}
+}
+
+{$PROXY_DOMAIN} {
+	encode zstd gzip
+
+	# GoTrue admin API is never served through the public origin.
+	# The app's server calls it over the internal Docker network instead.
+	@gotrue_admin path /auth/v1/admin /auth/v1/admin/*
+	handle @gotrue_admin {
+		respond 404
+	}
+
+	# Only the two Supabase prefixes the app uses.
+	@supabase path /auth/v1/* /rest/v1/*
+	handle @supabase {
+		reverse_proxy api-gw:8000
+	}
+
+	# Everything else is the Salon POS app. Studio and other gateway routes are not reachable.
+	handle {
+		reverse_proxy salon-pos:3000
+	}
+
+	header {
+		-Server
+		Strict-Transport-Security "max-age=86400"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		X-Frame-Options "DENY"
+	}
+}

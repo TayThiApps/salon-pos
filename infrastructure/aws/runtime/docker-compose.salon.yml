@@ -1,0 +1,70 @@
+# Override layered on the official Supabase self-hosted docker-compose.yml (tag self-hosted/v0.8.6).
+# Kept services: db, auth, rest, api-gw (Envoy). Added: salon-pos and caddy.
+# Only Caddy publishes host ports 80 and 443. Envoy is bound to 127.0.0.1 only.
+# Derived from the validated local rehearsal. Changes from it are listed in deploy.sh (see "Differences").
+# Installed by `deploy.sh init` into /data/supabase/ next to the official compose file.
+
+services:
+  # Envoy gateway: loopback only (reachable through an SSM port forward, never from the internet).
+  api-gw:
+    ports: !override
+      - "127.0.0.1:8000:8000"
+
+  # Not used by the app. Available on demand: docker compose --profile admin up -d studio meta
+  studio:
+    profiles: ["admin"]
+  meta:
+    profiles: ["admin"]
+
+  # Not used by the app. The upstream file publishes the pooler on host ports 5432 and 6543 (all interfaces),
+  # so it must stay disabled.
+  realtime:
+    profiles: ["unused"]
+  storage:
+    profiles: ["unused"]
+  imgproxy:
+    profiles: ["unused"]
+  functions:
+    profiles: ["unused"]
+  supavisor:
+    profiles: ["unused"]
+
+  salon-pos:
+    image: ${SALON_IMAGE:-salon-pos:prod}
+    container_name: salon-pos
+    restart: unless-stopped
+    env_file:
+      - ${SALON_ENV_FILE:-/data/secrets/salon-pos.env}
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      api-gw:
+        condition: service_healthy
+    # No ports: only Caddy can reach it over the Docker network.
+
+  caddy:
+    container_name: supabase-caddy
+    image: caddy:2.11.9
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      PROXY_DOMAIN: ${PROXY_DOMAIN}
+      # Let's Encrypt staging unless deploy.sh switches it. Never defaults to production.
+      ACME_CA: ${ACME_CA:-https://acme-staging-v02.api.letsencrypt.org/directory}
+    volumes:
+      - ./salon-aws/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      # Certificates and the ACME account live on the persistent data volume.
+      - /data/caddy/data:/data
+      - /data/caddy/config:/config
+    depends_on:
+      api-gw:
+        condition: service_healthy
+      salon-pos:
+        condition: service_started
