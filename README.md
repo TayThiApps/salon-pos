@@ -6,6 +6,25 @@ The project demonstrates the deployment and operation of a containerized busines
 
 **Live demo:** [https://54-224-119-67.sslip.io](https://54-224-119-67.sslip.io)
 
+## Try the live demo
+
+**Application:** [https://54-224-119-67.sslip.io](https://54-224-119-67.sslip.io)
+
+A shared demo account is available for recruiters and reviewers:
+
+- **Email:** `demo@example.com`
+- **Password:** Request the demo password from the project owner through LinkedIn.
+
+Public self-registration is disabled. The demo account has no administrator privileges.
+
+**Please note:**
+
+- This is a shared demonstration account. All visitors use the same synthetic demo data.
+- Records can be created, edited and deleted. Changes made by one visitor may be visible to subsequent visitors.
+- Please do not enter personal, confidential or real business information.
+- Demo data is not automatically reset.
+
+
 **Deployment note:** The public demo currently runs the previously validated AWS image. The independent source changes in this repository have been build-tested locally but have not yet been deployed to AWS.
 
 > **Demo notice:** This is a shared, editable demonstration environment using synthetic data. Visitors can create and modify demo records. Do not enter personal, confidential or real business information.
